@@ -1,0 +1,44 @@
+{
+  "title": "Cluster Health Overview",
+  "description": "Kubernetes cluster health — Author: Vignesh V",
+  "uid": "cluster-health-vv",
+  "tags": ["kubernetes", "cluster"],
+  "panels": [
+    {
+      "title": "CPU Usage by Node",
+      "type": "graph",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [{
+        "expr": "100 - (avg by(node) (irate(node_cpu_seconds_total{mode='idle'}[5m])) * 100)",
+        "legendFormat": "{{node}}"
+      }]
+    },
+    {
+      "title": "Memory Usage by Node",
+      "type": "graph",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [{
+        "expr": "(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100",
+        "legendFormat": "{{instance}}"
+      }]
+    },
+    {
+      "title": "P99 Request Latency by Service",
+      "type": "graph",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [{
+        "expr": "job:request_latency_seconds:p99",
+        "legendFormat": "{{job}}"
+      }]
+    },
+    {
+      "title": "Error Rate by Service",
+      "type": "graph",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [{
+        "expr": "job:error_rate:ratio * 100",
+        "legendFormat": "{{job}} error %"
+      }]
+    }
+  ]
+}

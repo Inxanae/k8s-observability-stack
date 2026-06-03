@@ -1,0 +1,64 @@
+# PrometheusRule - SLO alerts - Author: Vignesh V
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: slo-alert-rules
+  namespace: monitoring
+spec:
+  groups:
+    - name: latency
+      rules:
+        - alert: HighP99Latency
+          expr: job:request_latency_seconds:p99 > 0.5
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "P99 latency > 500ms for {{ $labels.job }}"
+            description: "P99 latency is {{ $value }} for job {{ $labels.job }}"
+            runbook: "https://runbooks.example.com/HighP99Latency"
+
+    - name: error-rate
+      rules:
+        - alert: HighErrorRate
+          expr: job:error_rate:ratio > 0.05
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Error rate > 5% for {{ $labels.job }}"
+            description: "{{ $value }} of requests are failing for {{ $labels.job }}"
+            runbook: "https://runbooks.example.com/HighErrorRate"
+
+    - name: pod-health
+      rules:
+        - alert: PodCrashLooping
+          expr: rate(kube_pod_container_status_restarts_total[15m]) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Pod {{ $labels.pod }} is crash looping"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has restarted frequently in the last 15 minutes."
+            runbook: "https://runbooks.example.com/PodCrashLooping"
+        - alert: KubePodNotReady
+          expr: kube_pod_status_phase{phase=~"Pending|Unknown"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Pod {{ $labels.pod }} is not ready"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} is not running after 10 minutes."
+            runbook: "https://runbooks.example.com/KubePodNotReady"
+
+    - name: node-health
+      rules:
+        - alert: NodeFilesystemAlmostFull
+          expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Root filesystem on {{ $labels.instance }} is almost full"
+            description: "Disk usage on node {{ $labels.instance }} is above 85%."
+            runbook: "https://runbooks.example.com/NodeFilesystemAlmostFull"

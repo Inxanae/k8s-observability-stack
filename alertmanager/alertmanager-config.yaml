@@ -1,0 +1,57 @@
+# Alertmanager routing - critical → Slack + PagerDuty - Author: Vignesh V
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: main-alert-routing
+  namespace: monitoring
+spec:
+  route:
+    groupBy: ['alertname', 'namespace', 'severity']
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 2h
+    receiver: slack-warning
+    routes:
+      - matchers:
+          - name: severity
+            value: critical
+        receiver: pagerduty-critical
+        continue: false
+        repeatInterval: 1h
+      - matchers:
+          - name: severity
+            value: warning
+        receiver: slack-warning
+        continue: false
+        repeatInterval: 4h
+  receivers:
+    - name: pagerduty-critical
+      pagerdutyConfigs:
+        - routingKey:
+            name: pagerduty-secret
+            key: routing-key
+          description: "CRITICAL: {{ .CommonLabels.alertname }} in {{ .CommonLabels.namespace }}"
+          severity: critical
+          sendResolved: true
+          links:
+            - href: "https://runbooks.example.com/{{ .CommonLabels.alertname }}"
+              text: "Runbook"
+    - name: slack-warning
+      slackConfigs:
+        - apiURL:
+            name: slack-secret
+            key: webhook-url
+          channel: '#alerts-warning'
+          title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+          text: '{{ range .Alerts }}*{{ .Labels.alertname }}* — {{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}'
+          sendResolved: true
+  inhibitRules:
+    - sourceMatchers:
+        - name: severity
+          value: critical
+      targetMatchers:
+        - name: severity
+          value: warning
+      equal:
+        - alertname
+        - namespace

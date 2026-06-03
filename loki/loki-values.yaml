@@ -1,0 +1,47 @@
+# Loki Helm values - Author: Vignesh V
+loki:
+  auth_enabled: false
+  storage:
+    type: s3
+    s3:
+      region: ap-south-1
+      bucketnames: vignesh-loki-logs
+  schema_config:
+    configs:
+      - from: "2024-01-01"
+        store: boltdb-shipper
+        object_store: s3
+        schema: v11
+        index:
+          prefix: loki_index_
+          period: 24h
+  retention_period: 90d
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1
+      memory: 2Gi
+
+promtail:
+  config:
+    clients:
+      - url: http://loki:3100/loki/api/v1/push
+    scrape_configs:
+      - job_name: kubernetes-pods
+        kubernetes_sd_configs:
+          - role: pod
+        pipeline_stages:
+          - docker: {}
+          - labels:
+              app:
+              namespace:
+              pod:
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

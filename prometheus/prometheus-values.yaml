@@ -1,0 +1,84 @@
+# kube-prometheus-stack Helm values - Author: Vignesh V
+prometheus:
+  prometheusSpec:
+    externalLabels:
+      cluster: monitoring
+      environment: production
+    evaluationInterval: 1m
+    scrapeInterval: 30s
+    retention: 30d
+    storageSpec:
+      volumeClaimTemplate:
+        metadata:
+          name: prometheus-data
+        spec:
+          storageClassName: gp2
+          resources:
+            requests:
+              storage: 100Gi
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    additionalScrapeConfigs:
+      - job_name: 'custom-microservices'
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: "true"
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scheme]
+            action: replace
+            target_label: __scheme__
+            regex: (https?)
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            target_label: __address__
+            regex: (.+)
+            replacement: $1
+    additionalRules:
+      groups:
+        - name: slo-rules
+          rules:
+            - record: job:request_latency_seconds:p95
+              expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (job, le))
+            - record: job:request_latency_seconds:p99
+              expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (job, le))
+            - record: job:error_rate:ratio
+              expr: sum(rate(http_requests_total{status=~"5.."}[5m])) by (job) / sum(rate(http_requests_total[5m])) by (job)
+
+grafana:
+  enabled: true
+  adminPassword: "changeme123"
+  persistence:
+    enabled: true
+    storageClassName: gp2
+    size: 20Gi
+  datasources:
+    datasources.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          url: http://prometheus-operated:9090
+          isDefault: true
+        - name: Loki
+          type: loki
+          url: http://loki:3100
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 2
+    storage:
+      volumeClaimTemplate:
+        metadata:
+          name: alertmanager-data
+        spec:
+          storageClassName: gp2
+          resources:
+            requests:
+              storage: 10Gi
